@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Golden TV</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header id="bar"><button id="barBack" hidden aria-label="Back">‹</button><span id="barTitle"></span><button id="gear" aria-label="Playlists and settings">⚙︎</button></header>
+<main id="view"></main>
+<nav id="tabs">
+  <button data-tab="home"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>Home</button>
+  <button data-tab="live"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M8 3l4 4 4-4"/></svg>Live</button>
+  <button data-tab="movie"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M8 4v16M16 4v16M4 9h4M4 15h4M16 9h4M16 15h4"/></svg>Movies</button>
+  <button data-tab="series"><svg viewBox="0 0 24 24"><rect x="3" y="9" width="18" height="11" rx="2.5"/><path d="M6 6h12M8 3h8"/></svg>Series</button>
+  <button data-tab="favorites"><svg viewBox="0 0 24 24"><path d="M12 20s-8-4.9-8-10.6A4.4 4.4 0 0 1 12 6.6a4.4 4.4 0 0 1 8 2.8C20 15.1 12 20 12 20z"/></svg>Favorites</button>
+  <button data-tab="search"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20"/></svg>Search</button>
+</nav>
+<dialog id="sheet"><button id="sheetClose" aria-label="Close">✕</button><div id="sheetBody"></div></dialog>
+<script type="module" src="app.js"></script>
+</body>
+</html>
