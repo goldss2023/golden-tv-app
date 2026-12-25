@@ -69,6 +69,7 @@ function xtream({ base, username, password }) {
         logo: e.info?.movie_image || item.logo,
         url: `${base}/series/${auth}/${e.id}.${e.container_extension || 'mp4'}`,
         show: item.name,
+        seriesId: item.seriesId, // so the next episodes are known when one is resumed by itself
       })).map(withKey);
       return { plot: data.info?.plot || '', facts: [data.info?.releaseDate?.slice(0, 4), data.info?.genre].filter(Boolean).join(' · '), backdrop: data.info?.backdrop_path?.[0] || '', episodes };
     },
@@ -87,7 +88,7 @@ function m3u(url, text) {
       shows.set(name, { kind: 'series', name, logo: c.logo, category: c.group, key: `series:${name}`, seriesId: name, episodes: [] });
       byKind.series.push(shows.get(name));
     }
-    shows.get(name).episodes.push({ ...item, show: name, season: Number(/S(\d{1,2})\s*E\d/i.exec(c.name)?.[1] ?? 1) });
+    shows.get(name).episodes.push({ ...item, seriesId: name, show: name, season: Number(/S(\d{1,2})\s*E\d/i.exec(c.name)?.[1] ?? 1) });
   }
   return {
     async check() { return ''; },

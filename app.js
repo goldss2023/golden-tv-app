@@ -1,6 +1,7 @@
 import { openPlaylist, xtreamAccount } from './data.js';
 import { buildIndex, order, search as search_ } from './search.js';
 import { byPopularity, englishFirst, language, popularCategories } from './language.js';
+import { footballGroups, hasFootball } from './football.js';
 import { genresOf, inGenreOrder, sortItems, sortsFor, SORTS } from './filters.js';
 
 const $ = (id) => document.getElementById(id);
@@ -113,7 +114,20 @@ function paged(box, list, make) {
 
 // ---- Playing ----
 
-function play(item, queue = [item], cmd = 'play') {
+// An episode resumed from Home or Favorites still needs the ones after it, to play them next.
+async function season(item) {
+  const show = item.seriesId ? { seriesId: item.seriesId, name: item.show, logo: item.logo }
+    : [...state.recents, ...state.favs].find((i) => i.kind === 'series' && !i.url && i.name === item.show);
+  if (!show || !source) return [item];
+  const found = await source.show(show).catch(() => null);
+  const episodes = (found?.episodes || []).sort((a, b) => a.season - b.season);
+  return episodes.some((e) => e.key === item.key) ? episodes : [item];
+}
+let queued = []; // what the player is working through
+
+async function play(item, queue = [item], cmd = 'play') {
+  if (item.show && queue.length === 1) queue = await season(item);
+  queued = queue;
   state.recents = remember(state.recents, item).slice(0, 30);
   save();
   const items = queue.map((i) => ({ key: i.key, url: i.url, title: i.name, live: i.kind === 'live', start: i.kind === 'live' ? 0 : Math.floor(state.progress[i.key]?.pos || 0), userAgent: i.userAgent || '', referrer: i.referrer || '' }));
@@ -121,6 +135,8 @@ function play(item, queue = [item], cmd = 'play') {
   if (native) return native.postMessage({ cmd, items, index });
   if (cmd !== 'play') return alert('Casting works in the installed app.');
   const video = Object.assign(document.createElement('video'), { controls: true, autoplay: true, playsInline: true, src: items[index].url });
+  let at = index;
+  video.onended = () => { if (at + 1 < items.length && !items[at].live) video.src = items[++at].url; };
   const box = el('div', '', button('', () => { box.remove(); refreshHome(); }, 'Done'), video);
   box.id = 'preview';
   document.body.append(box);
@@ -132,6 +148,9 @@ window.onPlayer = ({ type, key, pos, dur, message }) => {
   if (type === 'progress' && key) {
     if (pos < 10 || (dur && pos > dur - 30)) delete state.progress[key];
     else state.progress[key] = { pos: Math.floor(pos), dur: Math.floor(dur) };
+    // An episode that started by itself becomes the one to continue.
+    const playing = queued.find((i) => i.key === key);
+    if (playing && pos >= 10 && state.recents[0]?.key !== key) state.recents = remember(state.recents, playing).slice(0, 30);
     save();
   }
   if (type === 'closed') { refreshHome(); if (sheet.open) sheet.refresh?.(); }
@@ -256,6 +275,7 @@ async function browse(kind) {
   const pick = (picks[kind] ??= { cats: null, genres: new Set(), sort: '' });
   const names = new Map(categories.map((c) => [c.id, c.name]));
   const hot = kind === 'movie' ? popularCategories(categories.filter((c) => !isLocked(kind, c.id))) : [];
+  const sports = kind === 'live' && hasFootball(categories);
   const catRow = el('div', 'chips');
   const genreRow = el('div', 'chips genres');
   const tools = el('div', 'tools');
@@ -280,11 +300,13 @@ async function browse(kind) {
     const live = () => current === drawing && body.isConnected;
     const first = categories.find((c) => !isLocked(kind, c.id))?.id;
     const popular = hot.length > 0 && !pick.cats && !pick.genres.size; // the opening view of Movies
-    const chosen = pick.cats ? [...pick.cats] : pick.genres.size || !first || popular ? [] : [first];
+    const football = sports && !pick.cats && !pick.genres.size; // the opening view of Live
+    const chosen = pick.cats ? [...pick.cats] : pick.genres.size || !first || popular || football ? [] : [first];
     const cats = chosen.filter((id) => names.has(id) && !isLocked(kind, id));
     catRow.replaceChildren(
       ...(hot.length ? [button(popular ? 'on' : '', () => { pick.cats = null; pick.genres.clear(); draw(); }, '🔥 Popular')] : []),
-      button(cats.length || popular ? '' : 'on', () => { pick.cats = new Set(); draw(); }, 'All'),
+      ...(sports ? [button(football ? 'on' : '', () => { pick.cats = null; pick.genres.clear(); draw(); }, '⚽ Football')] : []),
+      button(cats.length || popular || football ? '' : 'on', () => { pick.cats = new Set(); draw(); }, 'All'),
       ...categories.map((c) => button(cats.includes(c.id) ? 'on' : '', async () => {
         if (isLocked(kind, c.id) && !await askPin()) return;
         // The first tap swaps the default category; further taps add and remove.
@@ -296,6 +318,17 @@ async function browse(kind) {
     drawGenres();
     body.replaceChildren(note('Loading…'));
     try {
+      if (football) {
+        const all = await source.items(kind);
+        if (!live()) return;
+        const hidden = new Set(categories.filter((c) => isLocked(kind, c.id)).map((c) => c.id));
+        const groups = footballGroups(all.filter((i) => !hidden.has(i.category)), (i) => names.get(i.category));
+        tools.replaceChildren(el('small', '', 'UK channels in English'));
+        body.replaceChildren(...(groups.length ? groups.flatMap((g) => [el('h2', '', g.title), note(g.about), el('div', 'rows', ...g.items.map(channel))]) : [note('No UK football channels in this playlist.')]));
+        full = all;
+        drawGenres();
+        return;
+      }
       let items;
       if (popular) items = byPopularity((await Promise.all(hot.map((c) => source.items(kind, c.id)))).flat());
       else if (cats.length === 1 && !pick.genres.size) items = await source.items(kind, cats[0]);
