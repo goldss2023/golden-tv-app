@@ -13,6 +13,27 @@ const TITLES = { home: 'Golden TV', live: 'Live', movie: 'Movies', series: 'Seri
 // On the phone the app keeps this in its own storage; the browser preview uses localStorage.
 const saved = window.__saved ?? JSON.parse(localStorage.getItem('gtv') || '{}');
 const state = { playlists: [], sel: 0, favs: [], recents: [], progress: {}, pin: '', locked: [], ...saved };
+// Each theme is a set of colours in app.css; the dot shows its background and accent.
+const THEMES = [['', 'Gold', '#000', '#d4ac57'], ['midnight', 'Midnight', '#050a17', '#2997ff'], ['aurora', 'Aurora', '#0b0714', '#bf8bff'],
+  ['ember', 'Ember', '#000', '#ff453a'], ['graphite', 'Graphite', '#1d1d1f', '#f5f5f7'], ['daylight', 'Daylight', '#f5f5f7', '#0066cc'],
+  ['ocean', 'Ocean', '#03141a', '#40c8e0'], ['forest', 'Forest', '#07120b', '#30d158'], ['rose', 'Rose', '#14080e', '#ff6fa5'],
+  ['sunset', 'Sunset', '#130b06', '#ff9f0a'], ['sand', 'Sand', '#f7f2ea', '#8a5a00']];
+function applyTheme() { document.documentElement.dataset.theme = state.theme || ''; }
+applyTheme();
+function themePicker() {
+  const box = el('div', 'themes');
+  const draw = () => box.replaceChildren(...THEMES.map(([id, label, paper, accent]) => {
+    const on = (state.theme || '') === id;
+    const dot = el('i');
+    dot.style.background = `linear-gradient(135deg, ${paper} 50%, ${accent} 50%)`;
+    const b = button(on ? 'on' : '', () => { state.theme = id; save(); applyTheme(); draw(); }, dot, label);
+    b.setAttribute('aria-pressed', on);
+    return b;
+  }));
+  draw();
+  return box;
+}
+
 function save() {
   const data = JSON.stringify(state);
   if (native) native.postMessage({ cmd: 'save', data });
@@ -482,7 +503,9 @@ async function use(index) {
 function settings() {
   const lists = el('div', 'rows', ...state.playlists.map((p, i) => button('row', () => { sheet.close(); tab = 'home'; use(i); }, el('span', '', el('b', '', p.name), el('small', '', i === state.sel ? 'In use' : 'Tap to use')))));
   const current = state.playlists[state.sel];
-  showSheet(el('h2', '', 'Playlists.'), lists,
+  const versionLine = note('');
+  fetch('version.json').then((r) => r.json()).then((v) => { versionLine.textContent = `Screens version ${v.version}`; }).catch(() => {});
+  showSheet(el('h2', '', 'Themes.'), themePicker(), el('h2', '', 'Playlists.'), lists,
     el('div', 'stack',
       current ? button('pill plain', () => { if (!confirm(`Remove "${current.name}"?`)) return; state.playlists.splice(state.sel, 1); sheet.close(); use(0); }, `Remove "${current.name}"`) : null,
       button('pill plain', async () => {
@@ -496,7 +519,7 @@ function settings() {
       }, state.pin ? 'Change parental PIN' : 'Set a parental PIN')),
     el('h2', '', 'Add another.'), addForm(),
     el('h2', '', 'On your TV.'), note('Every film and episode has Cast to TV and AirPlay buttons, and so does the player. Keep the phone on the same Wi-Fi as the TV.'),
-    ...(native ? [el('h2', '', 'App.'), el('div', 'stack', button('pill plain', () => { $('updateLine').textContent = 'Checking…'; native.postMessage({ cmd: 'update' }); }, 'Check for updates')), Object.assign(note(''), { id: 'updateLine' })] : []));
+    ...(native ? [el('h2', '', 'App.'), el('div', 'stack', button('pill plain', () => { $('updateLine').textContent = 'Checking…'; native.postMessage({ cmd: 'update' }); }, 'Check for updates')), Object.assign(note(''), { id: 'updateLine' })] : []), versionLine);
 }
 $('gear').onclick = settings;
 
