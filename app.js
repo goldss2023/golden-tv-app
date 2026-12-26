@@ -13,6 +13,10 @@ const TITLES = { home: 'Golden TV', live: 'Live', movie: 'Movies', series: 'Seri
 
 // On the phone the app keeps this in its own storage; the browser preview uses localStorage.
 const saved = window.__saved ?? JSON.parse(localStorage.getItem('gtv') || '{}');
+// The app file this needs for casting, controls and live buffering. Older apps cannot get those by updating the screens.
+const NEWEST_APP = '1.4';
+const outdated = Boolean(native) && (window.__app || '0') < NEWEST_APP;
+const appNotice = () => (outdated ? note(`Your app file is old${window.__app ? ` (${window.__app})` : ''}. Casting, player controls and smooth live TV need Golden TV ${NEWEST_APP}: add the new GoldenTV.ipa in LiveContainer.`, true) : null);
 const state = { playlists: [], sel: 0, favs: [], recents: [], progress: {}, pin: '', locked: [], ...saved };
 // Each theme is a set of colours in app.css; the dot shows its background and accent.
 const THEMES = [['', 'Gold', '#000', '#d4ac57'], ['midnight', 'Midnight', '#050a17', '#2997ff'], ['aurora', 'Aurora', '#0b0714', '#bf8bff'],
@@ -240,7 +244,7 @@ function home() {
   if (resume && resume.kind !== 'live' && /^https?:/.test(resume.logo)) brand.replaceWith(Object.assign(new Image(), { src: resume.logo, alt: '', className: 'back', referrerPolicy: 'no-referrer' }));
   hero.append(el('span', 'over', el('strong', '', resume ? resume.name : 'Ready when you are.'), el('span', 'pill', resume ? (state.progress[resume.key] ? '▶ Resume' : '▶ Watch again') : '▶ Watch live')));
   const rail = (title, list, cls) => (list.length ? [el('h2', '', title), el('div', 'rail', ...list.slice(0, 20).map((i) => card(i, cls)))] : []);
-  view.replaceChildren(...heading('Golden TV'), hero,
+  view.replaceChildren(...heading('Golden TV'), ...(outdated ? [appNotice()] : []), hero,
     ...rail('Continue watching.', playable.filter((i) => state.progress[i.key]), 'wide'),
     ...rail('Your favorites.', state.favs),
     ...rail('Recently watched.', state.recents),
@@ -537,7 +541,7 @@ function settings() {
   const lists = el('div', 'rows', ...state.playlists.map((p, i) => button('row', () => { sheet.close(); tab = 'home'; use(i); }, el('span', '', el('b', '', p.name), el('small', '', i === state.sel ? 'In use' : 'Tap to use')))));
   const current = state.playlists[state.sel];
   const versionLine = note('');
-  fetch('version.json').then((r) => r.json()).then((v) => { versionLine.textContent = `Screens version ${v.version}`; }).catch(() => {});
+  fetch('version.json').then((r) => r.json()).then((v) => { versionLine.textContent = `${native ? `App ${window.__app || 'older than 1.4'} · ` : ''}Screens version ${v.version}`; }).catch(() => {});
   showSheet(el('h2', '', 'Themes.'), themePicker(), el('h2', '', 'Playlists.'), lists,
     el('div', 'stack',
       current ? button('pill plain', () => { if (!confirm(`Remove "${current.name}"?`)) return; state.playlists.splice(state.sel, 1); sheet.close(); use(0); }, `Remove "${current.name}"`) : null,
